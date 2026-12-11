@@ -184,6 +184,18 @@ export function renderWebmailApp(): string {
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(8, 67, 40, 0.2); border-radius: 9999px; }
     .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(8, 67, 40, 0.4); }
+    .folder-nav-btn.active,
+    .folder-nav-btn.active:hover {
+      color: #fff;
+      background-color: var(--alifeo-green-dark);
+      border-color: var(--alifeo-green-dark);
+    }
+    .folder-nav-btn.active svg { color: #fff; }
+    .folder-nav-btn.active[data-folder="starred"] svg { color: var(--gold-accent); }
+    .folder-nav-btn.active #unread-count-badge {
+      color: var(--alifeo-green-dark);
+      background-color: #fff;
+    }
   </style>
 </head>
 <body class="bg-white text-gray-900 h-full flex flex-col overflow-hidden select-none">
@@ -1206,19 +1218,21 @@ export function renderWebmailApp(): string {
     }
 
     function cleanEmailPreview(text) {
-      const decodedMarkup = text
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;|&apos;/gi, "'");
-      return decodedMarkup
+      const withoutMarkup = text
         .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
         .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+        .replace(/<[^>]*>/g, ' ');
+      const decodedText = decodeHtmlEntities(withoutMarkup);
+      return decodedText
         .replace(/<[^>]*>/g, ' ')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
         .replace(/\\s+/g, ' ')
         .trim();
+    }
+
+    function decodeHtmlEntities(text) {
+      const decoder = document.createElement('textarea');
+      decoder.innerHTML = text;
+      return decoder.value;
     }
 
     selectAllEmails.onchange = () => {
@@ -1340,7 +1354,8 @@ export function renderWebmailApp(): string {
         if (email.html_body) {
           bodyContainer.innerHTML = email.html_body;
         } else {
-          bodyContainer.innerHTML = \`<pre style="font-family: inherit; white-space: pre-wrap;">\${escapeHtml(email.text_body || '')}</pre>\`;
+          const plainText = cleanEmailPreview(email.text_body || '');
+          bodyContainer.innerHTML = \`<pre style="font-family: inherit; white-space: pre-wrap;">\${escapeHtml(plainText)}</pre>\`;
         }
 
         // Wire Action Buttons
