@@ -177,6 +177,9 @@ export function renderWebmailApp(): string {
       -webkit-tap-highlight-color: transparent;
       background-color: #f8fafc;
     }
+    @media (max-width: 767px) {
+      body { height: 100dvh; }
+    }
     .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(8, 67, 40, 0.2); border-radius: 9999px; }
@@ -265,7 +268,7 @@ export function renderWebmailApp(): string {
   <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-40 md:hidden transition-opacity"></div>
 
   <!-- Main Split Container -->
-  <div class="flex-1 flex overflow-hidden relative">
+  <div class="flex-1 min-h-0 flex overflow-hidden relative">
     <!-- Sidebar / Drawer -->
     <aside id="sidebar-drawer" class="fixed md:static inset-y-0 left-0 z-50 w-72 md:w-64 bg-white border-r border-gray-200/90 flex flex-col shrink-0 p-4 space-y-5 transition-transform duration-300 -translate-x-full md:translate-x-0 shadow-lg md:shadow-none">
       <!-- Mobile Drawer Close Header -->
@@ -370,9 +373,9 @@ export function renderWebmailApp(): string {
     </aside>
 
     <!-- Email List & Viewer Split Pane -->
-    <main class="flex-1 flex overflow-hidden bg-[#f8fafc] pb-16 md:pb-0">
+    <main class="flex-1 min-h-0 flex overflow-hidden bg-[#f8fafc] pb-16 md:pb-0">
       <!-- List View Pane -->
-      <section id="email-list-pane" class="w-full md:w-96 lg:w-[420px] border-r border-gray-200/90 flex flex-col shrink-0 bg-white">
+      <section id="email-list-pane" class="w-full min-h-0 md:w-96 lg:w-[420px] border-r border-gray-200/90 flex flex-col shrink-0 bg-white">
         <!-- List Toolbar -->
         <div class="h-12 border-b border-gray-200/90 px-4 flex items-center justify-between bg-white">
           <div class="flex items-center space-x-2">
@@ -383,14 +386,25 @@ export function renderWebmailApp(): string {
           </div>
         </div>
 
+        <div class="h-11 shrink-0 border-b border-gray-200/90 px-4 flex items-center justify-between bg-white">
+          <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+            <input id="select-all-emails" type="checkbox" class="rounded border-gray-300 text-[#084328] focus:ring-[#084328]">
+            <span>Select all</span>
+          </label>
+          <div class="flex items-center gap-3">
+            <span id="selected-email-count" class="hidden text-xs text-gray-500"></span>
+            <button id="bulk-trash-btn" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-800" type="button"></button>
+          </div>
+        </div>
+
         <!-- Scrollable Emails Container -->
-        <div id="emails-container" class="flex-1 overflow-y-auto custom-scroll divide-y divide-gray-100 bg-white">
+        <div id="emails-container" class="flex-1 min-h-0 overflow-y-auto custom-scroll divide-y divide-gray-100 bg-white">
           <!-- Dynamic emails loaded here -->
         </div>
       </section>
 
       <!-- Reading View Pane (Hidden on mobile when list is active) -->
-      <section id="email-view-pane" class="hidden md:flex flex-1 flex-col bg-[#f8fafc] overflow-hidden relative">
+      <section id="email-view-pane" class="hidden min-h-0 flex flex-1 flex-col bg-[#f8fafc] overflow-hidden relative">
         <!-- Empty State (Desktop) -->
         <div id="empty-reading-state" class="flex-1 flex flex-col items-center justify-center p-8 text-gray-400">
           <div class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-[#084328] mb-4 border border-gray-200">
@@ -403,7 +417,7 @@ export function renderWebmailApp(): string {
         </div>
 
         <!-- Full Email Viewer -->
-        <div id="active-email-viewer" class="hidden flex-1 flex flex-col overflow-hidden bg-white">
+        <div id="active-email-viewer" class="hidden min-h-0 flex-1 flex flex-col overflow-hidden bg-white">
           <!-- Viewer Action Toolbar -->
           <div class="h-12 border-b border-gray-200/90 px-3 sm:px-6 flex items-center justify-between bg-white">
             <div class="flex items-center space-x-2">
@@ -437,7 +451,7 @@ export function renderWebmailApp(): string {
           </div>
 
           <!-- Email Content Body -->
-          <div class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-8 space-y-6 bg-[#f8fafc]">
+          <div class="flex-1 min-h-0 overflow-y-auto custom-scroll p-4 sm:p-8 space-y-6 bg-[#f8fafc]">
             <!-- Header details card -->
             <div class="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-xs">
               <div class="flex items-start justify-between">
@@ -772,6 +786,7 @@ export function renderWebmailApp(): string {
       searchQuery: '',
       emails: [],
       selectedEmailId: null,
+      selectedEmailIds: new Set(),
       aliases: [],
       user: null,
       composeAttachments: []
@@ -782,6 +797,9 @@ export function renderWebmailApp(): string {
     const emailViewPane = document.getElementById('email-view-pane');
     const emailsContainer = document.getElementById('emails-container');
     const emailCountLabel = document.getElementById('email-count-label');
+    const selectAllEmails = document.getElementById('select-all-emails');
+    const selectedEmailCount = document.getElementById('selected-email-count');
+    const bulkTrashBtn = document.getElementById('bulk-trash-btn');
     const emptyReadingState = document.getElementById('empty-reading-state');
     const activeEmailViewer = document.getElementById('active-email-viewer');
     const composeModal = document.getElementById('compose-modal');
@@ -1089,6 +1107,7 @@ export function renderWebmailApp(): string {
     async function loadEmails() {
       refreshIcon.classList.add('animate-spin');
       emailCountLabel.textContent = 'Loading...';
+      state.selectedEmailIds.clear();
 
       let url = \`/api/emails?folder=\${state.currentFolder}\`;
       if (state.currentAliasFilter) url += \`&alias=\${encodeURIComponent(state.currentAliasFilter)}\`;
@@ -1121,6 +1140,7 @@ export function renderWebmailApp(): string {
 
     function renderEmailList() {
       emailsContainer.innerHTML = '';
+      updateBulkActions();
       if (state.emails.length === 0) {
         emailsContainer.innerHTML = \`
           <div class="p-8 text-center text-gray-400">
@@ -1144,6 +1164,7 @@ export function renderWebmailApp(): string {
         const dateStr = formatDate(email.created_at);
 
         row.innerHTML = \`
+          <input type="checkbox" aria-label="Select email" class="email-select-checkbox mt-2 rounded border-gray-300 text-[#084328] focus:ring-[#084328] shrink-0" \${state.selectedEmailIds.has(email.id) ? 'checked' : ''}>
           <div class="w-8 h-8 rounded-full bg-[#084328] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
             \${initials}
           </div>
@@ -1153,15 +1174,89 @@ export function renderWebmailApp(): string {
               <span class="text-[10px] text-gray-400 font-mono ml-2 shrink-0">\${dateStr}</span>
             </div>
             <div class="text-xs truncate \${isUnread ? 'text-gray-900 font-semibold' : 'text-gray-700'} mb-0.5">\${escapeHtml(email.subject || '(No Subject)')}</div>
-            <div class="text-[11px] truncate text-gray-500 font-normal">\${escapeHtml(email.snippet || '')}</div>
+            <div class="text-[11px] truncate text-gray-500 font-normal">\${escapeHtml(cleanEmailPreview(email.snippet || ''))}</div>
           </div>
           \${email.has_attachments ? '<span class="text-[#f5b014] shrink-0"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg></span>' : ''}
         \`;
 
-        row.onclick = () => viewEmail(email.id);
+        const checkbox = row.querySelector('.email-select-checkbox');
+        checkbox.onchange = (event) => {
+          event.stopPropagation();
+          if (checkbox.checked) state.selectedEmailIds.add(email.id);
+          else state.selectedEmailIds.delete(email.id);
+          updateBulkActions();
+        };
+        checkbox.onclick = (event) => event.stopPropagation();
+        row.onclick = (event) => {
+          if (event.target.closest('.email-select-checkbox')) return;
+          viewEmail(email.id);
+        };
         emailsContainer.appendChild(row);
       });
     }
+
+    function updateBulkActions() {
+      const selectedCount = state.selectedEmailIds.size;
+      selectedEmailCount.textContent = \`\${selectedCount} selected\`;
+      selectedEmailCount.classList.toggle('hidden', selectedCount === 0);
+      bulkTrashBtn.classList.toggle('hidden', selectedCount === 0);
+      bulkTrashBtn.textContent = state.currentFolder === 'trash' ? 'Delete permanently' : 'Move to trash';
+      selectAllEmails.checked = state.emails.length > 0 && selectedCount === state.emails.length;
+      selectAllEmails.indeterminate = selectedCount > 0 && selectedCount < state.emails.length;
+    }
+
+    function cleanEmailPreview(text) {
+      const decodedMarkup = text
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'");
+      return decodedMarkup
+        .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+        .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/\\s+/g, ' ')
+        .trim();
+    }
+
+    selectAllEmails.onchange = () => {
+      if (selectAllEmails.checked) {
+        state.emails.forEach(email => state.selectedEmailIds.add(email.id));
+      } else {
+        state.selectedEmailIds.clear();
+      }
+      renderEmailList();
+    };
+
+    async function trashSelectedEmails() {
+      const ids = Array.from(state.selectedEmailIds);
+      if (ids.length === 0) return;
+
+      const permanentlyDelete = state.currentFolder === 'trash';
+      const action = permanentlyDelete ? 'permanently delete' : 'move to trash';
+      if (!confirm(\`Are you sure you want to \${action} \${ids.length} \${ids.length === 1 ? 'email' : 'emails'}?\`)) return;
+
+      const results = await Promise.all(ids.map(async id => {
+        try {
+          const response = await fetch(\`/api/emails/\${encodeURIComponent(id)}/trash\`, { method: 'POST' });
+          if (!response.ok) throw new Error(\`Request failed (\${response.status})\`);
+          return { success: true };
+        } catch (error) {
+          console.error(\`Failed to \${action} email \${id}:\`, error);
+          return { success: false };
+        }
+      }));
+
+      const failedCount = results.filter(result => !result.success).length;
+      if (failedCount > 0) {
+        alert(\`\${ids.length - failedCount} email(s) processed; \${failedCount} could not be \${permanentlyDelete ? 'deleted' : 'moved to trash'}.\`);
+      }
+      await loadEmails();
+    }
+
+    bulkTrashBtn.onclick = () => trashSelectedEmails();
 
     async function viewEmail(id) {
       state.selectedEmailId = id;
@@ -1201,6 +1296,8 @@ export function renderWebmailApp(): string {
           viewerAvatarEl.textContent = (email.sender_name || email.sender || '?').slice(0, 2).toUpperCase();
         }
         document.getElementById('viewer-download-eml').href = \`/api/emails/\${id}/raw\`;
+        const viewerTrashBtn = document.getElementById('viewer-trash-btn');
+        viewerTrashBtn.title = state.currentFolder === 'trash' ? 'Delete Permanently' : 'Move to Trash';
 
         // Star state
         const starIcon = document.getElementById('viewer-star-icon');
@@ -1254,9 +1351,16 @@ export function renderWebmailApp(): string {
           email.is_starred = email.is_starred ? 0 : 1;
           viewEmail(id);
         };
-        document.getElementById('viewer-trash-btn').onclick = async () => {
-          if (confirm('Move this email to trash?')) {
-            await fetch(\`/api/emails/\${id}/trash\`, { method: 'POST' });
+        viewerTrashBtn.onclick = async () => {
+          const permanentlyDelete = state.currentFolder === 'trash';
+          const action = permanentlyDelete ? 'permanently delete' : 'move to trash';
+          if (confirm(\`Are you sure you want to \${action} this email?\`)) {
+            const response = await fetch(\`/api/emails/\${encodeURIComponent(id)}/trash\`, { method: 'POST' });
+            if (!response.ok) {
+              const error = await response.json().catch(() => ({}));
+              alert(error.error || \`Could not \${action} this email.\`);
+              return;
+            }
             state.selectedEmailId = null;
             emptyReadingState.classList.remove('hidden');
             activeEmailViewer.classList.add('hidden');
@@ -1294,6 +1398,9 @@ export function renderWebmailApp(): string {
       });
 
       state.currentFolder = folderName;
+      state.selectedEmailIds.clear();
+      selectAllEmails.checked = false;
+      selectAllEmails.indeterminate = false;
       document.getElementById('current-folder-title').textContent = state.currentFolder;
       state.selectedEmailId = null;
       emptyReadingState.classList.remove('hidden');
