@@ -416,7 +416,7 @@ export function renderWebmailApp(): string {
       </section>
 
       <!-- Reading View Pane (Hidden on mobile when list is active) -->
-      <section id="email-view-pane" class="hidden min-h-0 flex flex-1 flex-col bg-[#f8fafc] overflow-hidden relative">
+      <section id="email-view-pane" class="hidden min-h-0 flex md:flex flex-1 flex-col bg-[#f8fafc] overflow-hidden relative">
         <!-- Empty State (Desktop) -->
         <div id="empty-reading-state" class="flex-1 flex flex-col items-center justify-center p-8 text-gray-400">
           <div class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-[#084328] mb-4 border border-gray-200">
