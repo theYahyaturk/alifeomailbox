@@ -3,7 +3,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { ExecutionContext, ForwardableEmailMessage } from '@cloudflare/workers-types';
 import type { Env, JWTPayload, SendEmailPayload } from './types';
 import { hashPassword, verifyPassword, signJWT, verifyJWT } from './crypto';
-import { handleIncomingEmail } from './email-handler';
+import { extractTextFromHtml, handleIncomingEmail } from './email-handler';
 import { sendEmailViaResend } from './resend';
 import { renderLoginPage, renderWebmailApp } from './ui/html';
 import { LOGOI_BASE64 } from './logoi-base64';
@@ -266,6 +266,31 @@ app.get('/api/emails', async (c) => {
   params.push(limit, offset);
 
   const emails = await c.env.DB.prepare(query).bind(...params).all<any>();
+  let emailResults = emails.results || [];
+  const emailsWithMarkupSnippets = emailResults.filter(email =>
+    /<|&lt;|&#(?:x0*3c|0*60);/i.test(email.snippet || '')
+  );
+
+  if (emailsWithMarkupSnippets.length > 0) {
+    const ids = emailsWithMarkupSnippets.map(email => email.id);
+    const bodyRows = await c.env.DB.prepare(
+      `SELECT id, text_body, html_body FROM emails WHERE id IN (${ids.map(() => '?').join(', ')})`
+    ).bind(...ids).all<any>();
+    const bodiesById = new Map((bodyRows.results || []).map(body => [body.id, body]));
+    const markupIds = new Set(ids);
+
+    emailResults = emailResults.map(email => {
+      if (!markupIds.has(email.id)) return email;
+      const body = bodiesById.get(email.id);
+      const plainText = extractTextFromHtml(body?.text_body || '') ||
+        extractTextFromHtml(body?.html_body || '') ||
+        extractTextFromHtml(email.snippet || '');
+      return {
+        ...email,
+        snippet: plainText.replace(/\s+/g, ' ').trim().slice(0, 160)
+      };
+    });
+  }
 
   // Unread count in Inbox for current user
   let unreadQuery = 'SELECT COUNT(*) as count FROM emails WHERE folder = "inbox" AND is_read = 0';
@@ -280,7 +305,7 @@ app.get('/api/emails', async (c) => {
   const unreadCountRow = await c.env.DB.prepare(unreadQuery).bind(...unreadParams).first<{ count: number }>();
 
   return c.json({
-    emails: emails.results || [],
+    emails: emailResults,
     unreadCount: unreadCountRow?.count || 0,
     page,
     limit

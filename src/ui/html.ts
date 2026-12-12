@@ -186,14 +186,17 @@ export function renderWebmailApp(): string {
     .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(8, 67, 40, 0.4); }
     .folder-nav-btn.active,
     .folder-nav-btn.active:hover {
-      color: #fff;
+      color: #fff !important;
       background-color: var(--alifeo-green-dark);
       border-color: var(--alifeo-green-dark);
     }
+    #open-compose-btn,
+    #open-compose-btn:hover,
+    #open-compose-btn:active { color: #fff !important; }
     .folder-nav-btn.active svg { color: #fff; }
     .folder-nav-btn.active[data-folder="starred"] svg { color: var(--gold-accent); }
     .folder-nav-btn.active #unread-count-badge {
-      color: var(--alifeo-green-dark);
+      color: var(--alifeo-green-dark) !important;
       background-color: #fff;
     }
   </style>

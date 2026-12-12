@@ -184,7 +184,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
-function extractTextFromHtml(html: string): string {
+export function extractTextFromHtml(html: string): string {
   const decoded = html
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
